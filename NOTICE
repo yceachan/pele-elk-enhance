@@ -1,0 +1,6 @@
+This package includes the unmodified elkjs 0.12.2 layout worker, distributed
+under EPL-2.0 (dist/ELK-LICENSE.md). Corresponding sources and build scripts:
+https://github.com/kieler/elkjs/tree/0.12.2
+https://github.com/eclipse-elk/elk
+Pele 1.8.0 (MIT), KaTeX (MIT) and DOMPurify (MPL-2.0 OR Apache-2.0)
+are installed separately through npm. See package-lock.json for exact versions.

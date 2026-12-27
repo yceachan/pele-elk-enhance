@@ -1,0 +1,104 @@
+import { detectType, load, parse, renderAsync } from "pele/lazy";
+import { flow } from "./flow.js";
+import DOMPurify from "dompurify";
+let serial = 0;
+export type Options = {
+  theme?: "dark" | "light";
+  zoom?: number;
+  onError?: (error: Error | null) => void;
+};
+export async function render(source: string, options: Options = {}) {
+  const type = detectType(source),
+    idPrefix = "pe" + ++serial + "_";
+  if (type === "flowchart") {
+    await load(type);
+    const model = parse(source);
+    if (model.type === "flowchart")
+      return flow(model, options.theme === "dark", idPrefix);
+  }
+  const result = await renderAsync(source, {
+    links: false,
+    images: false,
+    idPrefix,
+    responsive: false,
+    fontFamily: "system-ui, sans-serif",
+  });
+  const svg = DOMPurify.sanitize(result.svg, {
+    USE_PROFILES: { svg: true, svgFilters: true },
+    FORBID_TAGS: [
+      "a",
+      "image",
+      "foreignObject",
+      "style",
+      "use",
+      "animate",
+      "set",
+    ],
+  });
+  return { ...result, svg };
+}
+export function mount(
+  host: HTMLElement,
+  source: string,
+  options: Options = {},
+) {
+  let version = 0,
+    disposed = false,
+    zoom = options.zoom ?? 1;
+  const viewport = document.createElement("div");
+  viewport.style.cssText = "overflow:auto;max-width:100%";
+  host.replaceChildren(viewport);
+  function resize() {
+    const svg = viewport.querySelector("svg");
+    if (!svg) return;
+    const { width, height } = svg.viewBox.baseVal;
+    svg.style.cssText =
+      "display:block;margin:auto;max-width:none;width:" +
+      width * zoom +
+      "px;height:" +
+      height * zoom +
+      "px;" +
+      (options.theme === "dark"
+        ? "--pele-bg:#17232c;--pele-fg:white;--pele-line:#abc3ce;--pele-surface:#263744;--pele-surface-alt:#153e39"
+        : "");
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  async function update(next: string, settings: Options = {}) {
+    if (disposed) return false;
+    const token = ++version;
+    options = { ...options, ...settings };
+    zoom = settings.zoom ?? zoom;
+    try {
+      const result = await render(next, options);
+      if (token !== version) return false;
+      viewport.innerHTML = result.svg;
+      resize();
+      host.removeAttribute("data-error");
+      options.onError?.(null);
+      return true;
+    } catch (e) {
+      if (token !== version) return false;
+      const error = e instanceof Error ? e : new Error(String(e));
+      host.dataset.error = error.message;
+      if (!viewport.firstChild) viewport.textContent = next;
+      options.onError?.(error);
+      return false;
+    }
+  }
+  return {
+    ready: update(source),
+    update,
+    setZoom(value: number) {
+      zoom = value;
+      resize();
+    },
+    destroy() {
+      disposed = true;
+      version++;
+      observer.disconnect();
+      viewport.remove();
+      host.removeAttribute("data-error");
+    },
+  };
+}
