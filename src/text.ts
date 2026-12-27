@@ -72,7 +72,12 @@ export async function measure(
     const add = () =>
       chunks.push({ text: run, width: Math.ceil(widthOf(run)), height: h });
     for (const part of line.match(/[a-zA-Z0-9_./-]+|./gu) ?? []) {
-      if (run && widthOf(run + part) > max) {
+      // Include closing punctuation in the measured line, even at the soft wrap limit.
+      if (
+        run &&
+        !/^[，。！？、；：,.!?;:）)\]】》」』”’]$/u.test(part) &&
+        widthOf(run + part) > max
+      ) {
         add();
         run = "";
       }

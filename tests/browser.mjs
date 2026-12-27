@@ -101,6 +101,12 @@ try {
         ),
       ),
     );
+    const word = "W".repeat(36);
+    const long = await render('graph TD\nA["' + word + '？"]');
+    b.innerHTML = long.svg;
+    results.push(
+      b.querySelector("[data-node=A] text").textContent === word + "？",
+    );
     const narrow = document.createElement("div");
     narrow.style.width = "105px";
     document.body.append(narrow);
