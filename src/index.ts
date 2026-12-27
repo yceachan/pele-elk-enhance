@@ -48,6 +48,7 @@ export function mount(
   const viewport = document.createElement("div");
   viewport.style.cssText = "overflow:auto;max-width:100%";
   host.replaceChildren(viewport);
+  let initial = true;
   function resize() {
     const svg = viewport.querySelector("svg");
     if (!svg) return;
@@ -61,6 +62,23 @@ export function mount(
       (options.theme === "dark"
         ? "--pele-bg:#17232c;--pele-fg:white;--pele-line:#abc3ce;--pele-surface:#263744;--pele-surface-alt:#153e39"
         : "");
+    // Place the first visible row in reach even for a very wide fan-out.
+    // Later edits and resizes must respect the reader's scroll position.
+    if (initial && viewport.clientWidth) {
+      initial = false;
+      if (viewport.scrollWidth > viewport.clientWidth) {
+        const boxes = Array.from(
+          svg.querySelectorAll<SVGGElement>("[data-node]"),
+          (n) => n.getBBox(),
+        );
+        const first = boxes.sort((a, b) => a.y - b.y || a.x - b.x)[0];
+        if (first && (first.x + first.width) * zoom > viewport.clientWidth)
+          viewport.scrollLeft = Math.max(
+            0,
+            (first.x + first.width / 2) * zoom - viewport.clientWidth / 2,
+          );
+      }
+    }
   }
   const observer = new ResizeObserver(resize);
   observer.observe(host);
@@ -72,8 +90,11 @@ export function mount(
     try {
       const result = await render(next, options);
       if (token !== version) return false;
+      const scroll = viewport.scrollLeft;
+      const restore = !initial;
       viewport.innerHTML = result.svg;
       resize();
+      if (restore) viewport.scrollLeft = scroll;
       host.removeAttribute("data-error");
       options.onError?.(null);
       return true;

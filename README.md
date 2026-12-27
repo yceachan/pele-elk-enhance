@@ -4,7 +4,7 @@
 
 ## 构建与接入
 
-使用 Node 22，执行 `npm ci && npm run build && npm pack`。宿主用 `npm install ./pele-elk-enhance-0.1.0.tgz` 安装构建包。开发时在 Vite 的 `optimizeDeps.exclude` 中加入包名，保留相对 worker URL。部署时让打包器处理 `new URL('./elk-worker.js', import.meta.url)`，使用同源 Worker。含公式的文档加载 KaTeX 样式。
+使用 Node 22，执行 `npm ci && npm run build && npm pack`。宿主用 `npm install ./pele-elk-enhance-0.1.1.tgz` 安装构建包。开发时在 Vite 的 `optimizeDeps.exclude` 中加入包名，保留相对 worker URL。部署时让打包器处理 `new URL('./elk-worker.js', import.meta.url)`，使用同源 Worker。含公式的文档加载 KaTeX 样式。
 
 ```ts
 import { mount, render } from 'pele-elk-enhance'
@@ -20,7 +20,7 @@ const { svg, width, height } = await render('graph TD\nA --> B')
 block.destroy()
 ```
 
-每个挂载实例独立保留最近可用的图。更新成功返回 true，失败与过期返回 false。解析错误通过回调和 data-error 提供。首次错误显示纯文本，宿主负责源码编辑。窄容器可滚动，缩放只改变显示尺寸。链接、远程图片和任意 HTML 在图中禁用。
+每个挂载实例独立保留最近可用的图。更新成功返回 true，失败与过期返回 false。解析错误通过回调和 data-error 提供。首次错误显示纯文本，宿主负责源码编辑。窄容器首次显示时定位首行节点，后续更新保留水平滚动位置，缩放只改变显示尺寸。链接、远程图片和任意 HTML 在图中禁用。
 
 ## 布局
 

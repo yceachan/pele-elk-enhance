@@ -101,6 +101,22 @@ try {
         ),
       ),
     );
+    const narrow = document.createElement("div");
+    narrow.style.width = "105px";
+    document.body.append(narrow);
+    const fan =
+      "graph TD\nRoot-->A[Left Branch]\nRoot-->B[Middle Branch]\nRoot-->C[Right Branch]";
+    const wide = mount(narrow, fan);
+    await wide.ready;
+    const start = narrow
+      .querySelector("[data-node=Root]")
+      .getBoundingClientRect();
+    const column = narrow.getBoundingClientRect();
+    results.push(start.left >= column.left && start.right <= column.right);
+    narrow.firstChild.scrollLeft = 25;
+    await wide.update(fan.replace("Left", "Changed"));
+    results.push(narrow.firstChild.scrollLeft === 25);
+    wide.destroy();
     const hostile = await render(
       'flowchart LR\nA["<img src=x onerror=alert(1)>"] --> B\nclick A "https://example.org"',
     );
