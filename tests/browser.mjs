@@ -128,11 +128,21 @@ try {
     );
     b.innerHTML = hostile.svg;
     results.push(!b.querySelector("a,img,image,script,[onerror]"));
-    results.push(
-      (await render("sequenceDiagram\n Alice->>Bob: hello")).svg.includes(
-        "Alice",
-      ),
-    );
+    const sequence =
+      "sequenceDiagram\n autonumber\n A->>B: hello\n Note over B: received";
+    for (const theme of ["light", "dark"]) {
+      results.push(await first.update(sequence, { theme }));
+      first.setZoom(1.5);
+      const style = (selector) => getComputedStyle(a.querySelector(selector));
+      results.push(
+        style(".pele-lifeline").stroke !== "none",
+        style(".pele-message path").stroke !== "none",
+        style(".pele-actor rect").fill !== style(".pele-actor text").fill,
+        style(".pele-note rect").fill !== style(".pele-note text").fill,
+        style(".pele-sequence-number text").fill !==
+          style(".pele-sequence-number rect").fill,
+      );
+    }
     const pending = first.update(cycle);
     first.destroy();
     second.destroy();

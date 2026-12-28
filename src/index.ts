@@ -53,15 +53,8 @@ export function mount(
     const svg = viewport.querySelector("svg");
     if (!svg) return;
     const { width, height } = svg.viewBox.baseVal;
-    svg.style.cssText =
-      "display:block;margin:auto;max-width:none;width:" +
-      width * zoom +
-      "px;height:" +
-      height * zoom +
-      "px;" +
-      (options.theme === "dark"
-        ? "--pele-bg:#17232c;--pele-fg:white;--pele-line:#abc3ce;--pele-surface:#263744;--pele-surface-alt:#153e39"
-        : "");
+    svg.style.width = width * zoom + "px";
+    svg.style.height = height * zoom + "px";
     // Place the first visible row in reach even for a very wide fan-out.
     // Later edits and resizes must respect the reader's scroll position.
     if (initial && viewport.clientWidth) {
@@ -93,6 +86,20 @@ export function mount(
       const scroll = viewport.scrollLeft;
       const restore = !initial;
       viewport.innerHTML = result.svg;
+      // Pele defines the diagram's fill, stroke and font variables on the SVG.
+      const { style } = viewport.querySelector("svg")!;
+      Object.assign(style, {
+        display: "block",
+        margin: "auto",
+        maxWidth: "none",
+      });
+      if (options.theme === "dark") {
+        style.setProperty("--pele-bg", "#17232c");
+        style.setProperty("--pele-fg", "white");
+        style.setProperty("--pele-line", "#abc3ce");
+        style.setProperty("--pele-surface", "#263744");
+        style.setProperty("--pele-surface-alt", "#153e39");
+      }
       resize();
       if (restore) viewport.scrollLeft = scroll;
       host.removeAttribute("data-error");

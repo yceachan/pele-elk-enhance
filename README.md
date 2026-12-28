@@ -4,7 +4,7 @@
 
 ## 构建与接入
 
-使用 Node 22，执行 `npm ci && npm run build && npm pack`。宿主用 `npm install ./pele-elk-enhance-0.1.2.tgz` 安装构建包。开发时在 Vite 的 `optimizeDeps.exclude` 中加入包名，保留相对 worker URL。部署时让打包器处理 `new URL('./elk-worker.js', import.meta.url)`，使用同源 Worker。含公式的文档加载 KaTeX 样式。
+使用 Node 22，执行 `npm ci && npm run build && npm pack`。宿主用 `npm install ./pele-elk-enhance-0.1.3.tgz` 安装构建包。开发时在 Vite 的 `optimizeDeps.exclude` 中加入包名，保留相对 worker URL。部署时让打包器处理 `new URL('./elk-worker.js', import.meta.url)`，使用同源 Worker。含公式的文档加载 KaTeX 样式。
 
 ```ts
 import { mount, render } from 'pele-elk-enhance'
