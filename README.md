@@ -1,35 +1,64 @@
 # pele-elk-enhance
 
-面向工程笔记的浏览器 ESM 图表包。直接传入 Mermaid 围栏内的正文。Flowchart 使用 Pele 解析和 ELK 正交布局，其余图型按需加载 Pele。Markdown、文件读取及导航由宿主管理。
+在浏览器里把 Mermaid 源码渲染成 SVG。专为编辑器和文档站设计，提供紧凑的流程图布局、实时更新接口和 TypeScript 类型。
 
-## 构建与接入
+## Background
 
-使用 Node 22，执行 `npm ci && npm run build && npm pack`。宿主用 `npm install ./pele-elk-enhance-0.1.3.tgz` 安装构建包。开发时在 Vite 的 `optimizeDeps.exclude` 中加入包名，保留相对 worker URL。部署时让打包器处理 `new URL('./elk-worker.js', import.meta.url)`，使用同源 Worker。含公式的文档加载 KaTeX 样式。
+写一张「编译 → 检查 → 修正 → 重新编译」的流程图时，读者通常沿主线往下看，只在检查失败时沿回线返回。把所有连线挤到节点之间，图就容易撑出正文栏，缩小整张图又会让文字难读。
 
-```ts
-import { mount, render } from 'pele-elk-enhance'
-import 'katex/dist/katex.min.css'
+pele-elk-enhance 用 [Pele](https://www.npmjs.com/package/pele) 解析 Mermaid，按实际字体测量标签，再把主线和回线分开交给 [ELK](https://github.com/kieler/elkjs) 做正交布局。纵向流程图优先从右侧回绕，横向图优先从下方回绕。布局在 Web Worker 中运行。
 
-const block = mount(document.querySelector('figure')!, 'graph LR\nA --> B', {
-  onError(error) { console.log(error?.message ?? 'ready') }
-})
-await block.ready
-await block.update('graph LR\nA --> B --> C --> A', { theme: 'dark' })
-block.setZoom(1.2)
-const { svg, width, height } = await render('graph TD\nA --> B')
-block.destroy()
+## Features
+
+- 流程图支持四个方向、嵌套子图、公式和多条回线。时序图等其他图型按需加载 Pele 渲染器。
+- 每个图块独立更新。输入未完成时保留上一次成功的图，过期的渲染结果会被丢弃。
+- 支持暗色主题、缩放和横向滚动。宽图首次显示时定位到首行节点，编辑后保留滚动位置。
+- 图内禁用链接、外部图片和任意 HTML。宿主负责提取 Mermaid 围栏正文和呈现诊断。
+
+### 浏览器接入
+
+```sh
+npm install pele-elk-enhance
 ```
 
-每个挂载实例独立保留最近可用的图。更新成功返回 true，失败与过期返回 false。解析错误通过回调和 data-error 提供。首次错误显示纯文本，宿主负责源码编辑。窄容器首次显示时定位首行节点，后续更新保留水平滚动位置，缩放只改变显示尺寸。链接、远程图片和任意 HTML 在图中禁用。
+在页面放置一个 `<figure id="diagram"></figure>`，将围栏内的源码传给 `mount`。
 
-## 布局
+```ts
+import { mount } from 'pele-elk-enhance'
 
-[graph.ts](src/graph.ts) 按声明顺序建立无环骨架，检查合并同源反馈的机会。扁平图按拓扑顺序使用 MODEL_ORDER，纵向回线走右侧，横向走底部。复合图在布局时反向提交反馈边，绘制时恢复箭头。子图边界端口自由，叶节点按方向约束端口。反馈选择属于启发式，同一环路有多种合理读法。
+const source = `flowchart TD
+  A[编译] --> B{检查}
+  B -->|通过| C[交付]
+  B -->|失败| D[修正]
+  D --> A`
 
-[text.ts](src/text.ts) 用实际字体测量换行与公式。[header.ts](src/header.ts) 按入线位置为组名选空隙。[flow.ts](src/flow.ts) 把局部坐标转换到画布，修正菱形和圆形的落点。支持常见矩形、菱形、圆、双圆、圆柱和体育场形节点，其他形状目前采用矩形。样式支持颜色、线宽与虚线，动画和任意 CSS 不执行。
+const block = mount(document.querySelector<HTMLElement>('#diagram')!, source, {
+  onError(error) {
+    if (error) console.error(error.message)
+  }
+})
+await block.ready
+```
 
-## 验证
+在编辑事件中调用 `await block.update(nextSource)`，成功显示新图时返回 `true`。首次解析失败会显示原文，错误信息也可从容器的 `data-error` 读取。用 `block.setZoom(1.2)` 放大图表，移除图块时调用 `block.destroy()`。一次性导出可直接导入 `render`，用 `await render(source)` 取得 `svg`、`width` 和 `height`。
 
-执行 `npx playwright install chromium && npm test`，覆盖方向、多环、换序、嵌套、错误恢复、隔离和窄视口。CI 仅使用合成输入。
+打包器需保留 `new URL('./elk-worker.js', import.meta.url)` 对应的同源 Worker 资源。使用 Vite 时，在 `optimizeDeps.exclude` 中添加 `'pele-elk-enhance'`，可参考 [ycant 的配置](https://github.com/yceachan/ycant/blob/main/vite.config.js)。使用公式时安装 `katex` 并导入 `katex/dist/katex.min.css`。
 
-项目代码采用 [MIT](LICENSE)。第三方组件见 [NOTICE](NOTICE)。
+## Development
+
+使用 Node.js 22，在仓库根目录运行以下命令。
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+npm pack --dry-run
+```
+
+[公共 API](https://github.com/yceachan/pele-elk-enhance/blob/main/src/index.ts) 管理图块生命周期。[布局实现](https://github.com/yceachan/pele-elk-enhance/blob/main/src/graph.ts) 按边的声明顺序识别回线，调整声明顺序可能改变主线选择。[SVG 绘制](https://github.com/yceachan/pele-elk-enhance/blob/main/src/flow.ts) 支持矩形、菱形、圆、双圆、圆柱和体育场形，其余形状暂用矩形绘制。
+
+维护者在干净的 `main` 分支执行 `just release`，默认递增补丁版本，也可用 `just release minor` 或指定版本。命令同步更新清单和锁文件，推送提交与版本标签。[Release 工作流](https://github.com/yceachan/pele-elk-enhance/blob/main/.github/workflows/release.yml) 通过浏览器测试后，用 npm Trusted Publishing 发布构建包，并将同一份包附到 GitHub Release。
+
+## License
+
+项目代码采用 [MIT](https://github.com/yceachan/pele-elk-enhance/blob/main/LICENSE)。随包分发的 elkjs Worker 采用 EPL-2.0，许可证位于 `dist/ELK-LICENSE.md`，来源见 [NOTICE](https://github.com/yceachan/pele-elk-enhance/blob/main/NOTICE)。

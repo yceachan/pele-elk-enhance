@@ -25,5 +25,16 @@
   "scripts": {
     "build": "tsc && node build.mjs",
     "test": "npm run build && node tests/browser.mjs"
-  }
+  },
+  "description": "Compact Mermaid flowcharts for browsers, with Pele parsing, orthogonal ELK layout and live SVG updates.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yceachan/pele-elk-enhance.git"
+  },
+  "keywords": [
+    "mermaid",
+    "elkjs",
+    "flowchart",
+    "svg"
+  ]
 }
