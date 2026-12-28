@@ -42,7 +42,18 @@ await block.ready
 
 在编辑事件中调用 `await block.update(nextSource)`，成功显示新图时返回 `true`。首次解析失败会显示原文，错误信息也可从容器的 `data-error` 读取。用 `block.setZoom(1.2)` 放大图表，移除图块时调用 `block.destroy()`。一次性导出可直接导入 `render`，用 `await render(source)` 取得 `svg`、`width` 和 `height`。
 
-打包器需保留 `new URL('./elk-worker.js', import.meta.url)` 对应的同源 Worker 资源。使用 Vite 时，在 `optimizeDeps.exclude` 中添加 `'pele-elk-enhance'`，可参考 [ycant 的配置](https://github.com/yceachan/ycant/blob/main/vite.config.js)。使用公式时安装 `katex` 并导入 `katex/dist/katex.min.css`。
+打包器需保留 `new URL('./elk-worker.js', import.meta.url)` 对应的同源 Worker 资源。使用公式时安装 `katex` 并导入 `katex/dist/katex.min.css`。
+
+在 Vite 开发模式下，把下面的配置加入 `vite.config.ts` 的配置对象。排除引擎本身可以保留 Worker 的相对路径，单独预构建 elkjs 的 CommonJS 入口可以让浏览器正确导入它。
+
+```ts
+optimizeDeps: {
+  exclude: ['pele-elk-enhance'],
+  include: ['pele-elk-enhance > elkjs/lib/elk-api.js'],
+}
+```
+
+完整配置见 [ycant](https://github.com/yceachan/ycant/blob/main/vite.config.js)。
 
 ## Development
 
