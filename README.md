@@ -15,6 +15,47 @@ pele-elk-enhance 用 [Pele](https://www.npmjs.com/package/pele) 解析 Mermaid�
 - 支持暗色主题、缩放和横向滚动。宽图首次显示时定位到首行节点，编辑后保留滚动位置。
 - 图内禁用链接、外部图片和任意 HTML。宿主负责提取 Mermaid 围栏正文和呈现诊断。
 
+### 流程图对比
+
+四组示例取自 ea.kb.io 的技术笔记。每组使用同一段源码，在 Chromium 中分别用 Mermaid 11.16.1 默认配置和 pele-elk-enhance 0.1.4 渲染。两图按相同比例展示，节点字号均为 16 px。标注的宽高取自 SVG 原始尺寸，向上取整到像素。点击标题查看源码，点击图片放大。
+
+**[红黑树删除修复](https://github.com/yceachan/yceachan.github.io/blob/405bad144719d2dc667165100515bd88946e9d06/docs/lang/algor/tree/rbtree.md?plain=1#L205-L217) · 横向回线**
+
+沿主线从左往右读，遇到 Case 2 时需要回到起点重新判断。下半图用橙色标出这条回线，让它从主线下方绕回。图宽从 1439 px 减至 1167 px。
+
+[![红黑树删除修复。上方为 Mermaid 默认布局，下方为 pele-elk-enhance，Case 2 的回线沿底部返回起点。](docs/comparisons/rb-delete.png)](docs/comparisons/rb-delete.png)
+
+---
+
+**[开发目标与方案复盘](https://github.com/yceachan/yceachan.github.io/blob/405bad144719d2dc667165100515bd88946e9d06/docs/Emb-Engineer-Kb/materials/In-Practice/Astra_一次VibeCoding中模型不对齐行为的沉淀复盘与谈心.md?plain=1#L120-L134) · 双重回线**
+
+右图的两条橙色回线分别通向不同的起点。内侧回到「问题定义」，外侧回到「开发者的真实目标」。9 个节点和 10 条边保持不变，图高从 1046 px 降到 568 px。
+
+[![开发复盘流程。左侧为 Mermaid 默认布局，右侧为 pele-elk-enhance，两条回线沿主线右侧分开布置。](docs/comparisons/review-loop.png)](docs/comparisons/review-loop.png)
+
+---
+
+<details>
+<summary>更多对比 · LC3 编码的分支汇合与 Linux 同步机制的跨子图连线</summary>
+
+**[LC3 音频编码](https://github.com/yceachan/yceachan.github.io/blob/405bad144719d2dc667165100515bd88946e9d06/docs/Protocol/Bluetooth/profiles/le_audio/codec/lc3_technical_details.md?plain=1#L14-L34) · 多路汇合**
+
+音高分析、频谱量化和噪声估计的结果汇入熵编码。右图将三条入边分别接到绿色节点的上沿，图宽从 982 px 降到 550 px。
+
+[![LC3 编码流程。左侧为 Mermaid 默认布局，右侧为 pele-elk-enhance，三条路径从不同端口进入熵编码节点。](docs/comparisons/lc3.png)](docs/comparisons/lc3.png)
+
+---
+
+**[用户态与内核态同步机制](https://github.com/yceachan/yceachan.github.io/blob/405bad144719d2dc667165100515bd88946e9d06/docs/MPUthings/虚拟化/进程通信IPC/semaphore/05-userspace-vs-kernel-api.md?plain=1#L20-L59) · 跨子图连线**
+
+沿黄色的 `futex` 节点追踪一次有竞争的调用。上图中内核子图排在系统调用右侧，下图把用户态、运行库、系统调用和内核四个子图纵向排列，图宽从 1702 px 降到 748 px。
+
+[![Linux 同步机制。上方为 Mermaid 默认布局，下方为 pele-elk-enhance，系统调用与内核中的 futex 节点上下相接。](docs/comparisons/futex.png)](docs/comparisons/futex.png)
+
+</details>
+
+---
+
 ### 浏览器接入
 
 从 [GitHub Releases](https://github.com/yceachan/pele-elk-enhance/releases) 选择版本，将对应的 `.tgz` 附件地址交给包管理器。以 v0.1.4 为例，运行以下命令后，提交项目的 `package.json` 和锁文件即可。
