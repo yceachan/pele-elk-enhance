@@ -17,8 +17,10 @@ pele-elk-enhance 用 [Pele](https://www.npmjs.com/package/pele) 解析 Mermaid�
 
 ### 浏览器接入
 
+从 [GitHub Releases](https://github.com/yceachan/pele-elk-enhance/releases) 选择版本，将对应的 `.tgz` 附件地址交给包管理器。以 v0.1.4 为例，运行以下命令后，提交项目的 `package.json` 和锁文件即可。
+
 ```sh
-npm install pele-elk-enhance
+npm install https://github.com/yceachan/pele-elk-enhance/releases/download/v0.1.4/pele-elk-enhance-0.1.4.tgz
 ```
 
 在页面放置一个 `<figure id="diagram"></figure>`，将围栏内的源码传给 `mount`。
@@ -68,7 +70,7 @@ npm pack --dry-run
 
 [公共 API](https://github.com/yceachan/pele-elk-enhance/blob/main/src/index.ts) 管理图块生命周期。[布局实现](https://github.com/yceachan/pele-elk-enhance/blob/main/src/graph.ts) 按边的声明顺序识别回线，调整声明顺序可能改变主线选择。[SVG 绘制](https://github.com/yceachan/pele-elk-enhance/blob/main/src/flow.ts) 支持矩形、菱形、圆、双圆、圆柱和体育场形，其余形状暂用矩形绘制。
 
-维护者在干净的 `main` 分支执行 `just release`，默认递增补丁版本，也可用 `just release minor` 或指定版本。命令同步更新清单和锁文件，推送提交与版本标签。[Release 工作流](https://github.com/yceachan/pele-elk-enhance/blob/main/.github/workflows/release.yml) 通过浏览器测试后，用 npm Trusted Publishing 发布构建包，并将同一份包附到 GitHub Release。
+维护者在干净的 `main` 分支执行 `just release`，默认递增补丁版本，也可用 `just release minor` 或指定版本。命令同步更新清单和锁文件，推送提交与版本标签。[Release 工作流](https://github.com/yceachan/pele-elk-enhance/blob/main/.github/workflows/release.yml) 通过浏览器测试后，用 `npm pack` 打包并将生成的 `.tgz` 附到对应的 GitHub Release。
 
 ## License
 
