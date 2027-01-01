@@ -1,118 +1,136 @@
 # pele-elk-enhance
 
-在浏览器里把 Mermaid 源码渲染成 SVG。专为编辑器和文档站设计，提供紧凑的流程图布局、实时更新接口和 TypeScript 类型。
+浏览器端 Mermaid 渲染引擎：Pele 解析 + ELKjs Web Worker 正交布局 + 实时增量挂载，带完整 TypeScript 类型。
 
-## Background
+[![v0.1.4](https://img.shields.io/badge/v0.1.4-123f43?style=flat-square)](https://github.com/yceachan/pele-elk-enhance/releases)
+![ESM + Worker](https://img.shields.io/badge/ESM%20%C2%B7%20ELK%20Worker-2b5b63?style=flat-square)
+[![MIT / EPL-2.0 Worker](https://img.shields.io/badge/MIT%20%2F%20EPL--2.0%20Worker-6dd9a0?style=flat-square)](LICENSE)
 
-写一张「编译 → 检查 → 修正 → 重新编译」的流程图时，读者通常沿主线往下看，只在检查失败时沿回线返回。把所有连线挤到节点之间，图就容易撑出正文栏，缩小整张图又会让文字难读。
+[Releases](https://github.com/yceachan/pele-elk-enhance/releases) · [CI](https://github.com/yceachan/pele-elk-enhance/actions/workflows/check.yml) · [宿主示例 ycant](https://github.com/yceachan/ycant)
 
-pele-elk-enhance 用 [Pele](https://www.npmjs.com/package/pele) 解析 Mermaid，按实际字体测量标签，再把主线和回线分开交给 [ELK](https://github.com/kieler/elkjs) 做正交布局。纵向流程图优先从右侧回绕，横向图优先从下方回绕。布局在 Web Worker 中运行。
+## BG
 
-## Features
+技术文档里的流程图多带回绕闭环和多层子图。Mermaid 默认布局把回线和主线搅在一起，在单栏文章里不是横向撑爆到 1400–1700 px，就是整图缩到字看不清；放进实时编辑器敲源码，语法还没打完图块就闪白。
 
-- 流程图支持四个方向、嵌套子图、公式和多条回线。时序图等其他图型按需加载 Pele 渲染器。
-- 每个图块独立更新。输入未完成时保留上一次成功的图，过期的渲染结果会被丢弃。
-- 支持暗色主题、缩放和横向滚动。宽图首次显示时定位到首行节点，编辑后保留滚动位置。
-- 图内禁用链接、外部图片和任意 HTML。宿主负责提取 Mermaid 围栏正文和呈现诊断。
+**pele-elk-enhance** 为编辑器与静态文档站而生（最初驱动 [ycant](https://github.com/yceachan/ycant) 与 [ea.kb.io](https://yceachan.github.io/)），核心就做四件事：
 
-### 流程图对比
+- **主线走直，回线靠边**：[Pele](https://www.npmjs.com/package/pele) 解析语法，按声明顺序拆出反馈回线，交给 Web Worker 中的 [ELKjs](https://github.com/kieler/elkjs) 做正交分层——纵向图从右绕回，横向图从下绕回，自动避让子图标题并贴合节点轮廓。
+- **按真实字体测宽**：等 `document.fonts.ready` 后用 Canvas 测中英文（含标点避头尾），遇 `$$...$$` 按需用 KaTeX 真实渲染盒测宽高，不再拍脑袋估算。
+- **实时编辑不闪白**：`mount()` 每块独立版本号——半截语法出错时保留上一版可用 SVG，乱序返回的旧布局直接丢弃；宽图首次定位于首行节点，重绘保留手动滚动位置。
+- **默认安全 + 全图型兜底**：时序图等非流程图按需懒加载 Pele 并经 DOMPurify 清理；禁用图内 `<a>`、外部 `<image>` 与任意 HTML，围栏解析与错误 UI 留给宿主。
 
-四组示例取自 ea.kb.io 的技术笔记。每组使用同一段源码，在 Chromium 中分别用 Mermaid 11.16.1 默认配置和 pele-elk-enhance 0.1.4 渲染。两图按相同比例展示，节点字号均为 16 px。标注的宽高取自 SVG 原始尺寸，向上取整到像素。点击标题查看源码，点击图片放大。
+### 实测对比（Mermaid 11.16.1 默认 vs pele-elk-enhance 0.1.4）
 
-**[红黑树删除修复](https://github.com/yceachan/yceachan.github.io/blob/405bad144719d2dc667165100515bd88946e9d06/docs/lang/algor/tree/rbtree.md?plain=1#L205-L217) · 横向回线**
+四组源码取自 [ea.kb.io](https://yceachan.github.io/)，Chromium 同比例渲染，节点字号统一 `16 px`，点击标题看源码，点击图片放大。
 
-沿主线从左往右读，遇到 Case 2 时需要回到起点重新判断。下半图用橙色标出这条回线，让它从主线下方绕回。图宽从 1439 px 减至 1167 px。
+| 案例 | 难点 | Mermaid 默认 | pele-elk-enhance | 变化 |
+| --- | --- | --- | --- | --- |
+| [红黑树删除修复](https://github.com/yceachan/yceachan.github.io/blob/405bad144719d2dc667165100515bd88946e9d06/docs/lang/algor/tree/rbtree.md?plain=1#L205-L217) | 横向回线 | 宽 `1439 px` | 宽 `1167 px` | **-18.9%** |
+| [开发目标与方案复盘](https://github.com/yceachan/yceachan.github.io/blob/405bad144719d2dc667165100515bd88946e9d06/docs/Emb-Engineer-Kb/materials/In-Practice/Astra_一次VibeCoding中模型不对齐行为的沉淀复盘与谈心.md?plain=1#L120-L134) | 双重回线 | 高 `1046 px` | 高 `568 px` | **-45.7%** |
+| [LC3 音频编码](https://github.com/yceachan/yceachan.github.io/blob/405bad144719d2dc667165100515bd88946e9d06/docs/Protocol/Bluetooth/profiles/le_audio/codec/lc3_technical_details.md?plain=1#L14-L34) | 多路汇合 | 宽 `982 px` | 宽 `550 px` | **-44.0%** |
+| [Linux 同步机制](https://github.com/yceachan/yceachan.github.io/blob/405bad144719d2dc667165100515bd88946e9d06/docs/MPUthings/虚拟化/进程通信IPC/semaphore/05-userspace-vs-kernel-api.md?plain=1#L20-L59) | 跨子图连线 | 宽 `1702 px` | 宽 `748 px` | **-56.1%** |
 
-[![红黑树删除修复。上方为 Mermaid 默认布局，下方为 pele-elk-enhance，Case 2 的回线沿底部返回起点。](docs/comparisons/rb-delete.png)](docs/comparisons/rb-delete.png)
+**红黑树删除修复 · 横向回线**（Case 2 橙色回线沿主线下方绕回，`1439 px → 1167 px`）
 
----
+[![红黑树删除修复](docs/comparisons/rb-delete.png)](docs/comparisons/rb-delete.png)
 
-**[开发目标与方案复盘](https://github.com/yceachan/yceachan.github.io/blob/405bad144719d2dc667165100515bd88946e9d06/docs/Emb-Engineer-Kb/materials/In-Practice/Astra_一次VibeCoding中模型不对齐行为的沉淀复盘与谈心.md?plain=1#L120-L134) · 双重回线**
+**开发目标与方案复盘 · 双重回线**（两条回线沿右侧分层回流，`1046 px → 568 px`）
 
-右图的两条橙色回线分别通向不同的起点。内侧回到「问题定义」，外侧回到「开发者的真实目标」。9 个节点和 10 条边保持不变，图高从 1046 px 降到 568 px。
-
-[![开发复盘流程。左侧为 Mermaid 默认布局，右侧为 pele-elk-enhance，两条回线沿主线右侧分开布置。](docs/comparisons/review-loop.png)](docs/comparisons/review-loop.png)
-
----
+[![开发目标与方案复盘](docs/comparisons/review-loop.png)](docs/comparisons/review-loop.png)
 
 <details>
-<summary>更多对比 · LC3 编码的分支汇合与 Linux 同步机制的跨子图连线</summary>
+<summary>更多对比 · LC3 音频编码 &amp; Linux futex 跨子图</summary>
 
-**[LC3 音频编码](https://github.com/yceachan/yceachan.github.io/blob/405bad144719d2dc667165100515bd88946e9d06/docs/Protocol/Bluetooth/profiles/le_audio/codec/lc3_technical_details.md?plain=1#L14-L34) · 多路汇合**
+**LC3 音频编码 · 多路汇合**（三条支路从独立端口汇入熵编码，`982 px → 550 px`）
 
-音高分析、频谱量化和噪声估计的结果汇入熵编码。右图将三条入边分别接到绿色节点的上沿，图宽从 982 px 降到 550 px。
+[![LC3 音频编码](docs/comparisons/lc3.png)](docs/comparisons/lc3.png)
 
-[![LC3 编码流程。左侧为 Mermaid 默认布局，右侧为 pele-elk-enhance，三条路径从不同端口进入熵编码节点。](docs/comparisons/lc3.png)](docs/comparisons/lc3.png)
+**用户态与内核态同步机制 · 跨子图连线**（四层子图纵向贯通 `futex`，`1702 px → 748 px`）
 
----
-
-**[用户态与内核态同步机制](https://github.com/yceachan/yceachan.github.io/blob/405bad144719d2dc667165100515bd88946e9d06/docs/MPUthings/虚拟化/进程通信IPC/semaphore/05-userspace-vs-kernel-api.md?plain=1#L20-L59) · 跨子图连线**
-
-沿黄色的 `futex` 节点追踪一次有竞争的调用。上图中内核子图排在系统调用右侧，下图把用户态、运行库、系统调用和内核四个子图纵向排列，图宽从 1702 px 降到 748 px。
-
-[![Linux 同步机制。上方为 Mermaid 默认布局，下方为 pele-elk-enhance，系统调用与内核中的 futex 节点上下相接。](docs/comparisons/futex.png)](docs/comparisons/futex.png)
+[![Linux 同步机制](docs/comparisons/futex.png)](docs/comparisons/futex.png)
 
 </details>
 
----
+## Getting Start
 
-### 浏览器接入
+### 安装与接入
 
-从 [GitHub Releases](https://github.com/yceachan/pele-elk-enhance/releases) 选择版本，将对应的 `.tgz` 附件地址交给包管理器。以 v0.1.4 为例，运行以下命令后，提交项目的 `package.json` 和锁文件即可。
+从 [GitHub Releases](https://github.com/yceachan/pele-elk-enhance/releases) 直接安装带浏览器测试的 `.tgz`（以 `v0.1.4` 为例）：
 
 ```sh
 npm install https://github.com/yceachan/pele-elk-enhance/releases/download/v0.1.4/pele-elk-enhance-0.1.4.tgz
 ```
 
-在页面放置一个 `<figure id="diagram"></figure>`，将围栏内的源码传给 `mount`。
-
 ```ts
-import { mount } from 'pele-elk-enhance'
+import { mount, render } from "pele-elk-enhance";
 
-const source = `flowchart TD
-  A[编译] --> B{检查}
-  B -->|通过| C[交付]
-  B -->|失败| D[修正]
-  D --> A`
+// 1) 实时挂载（编辑器场景）
+const block = mount(document.querySelector<HTMLElement>("#diagram")!, source, {
+  theme: "light", // "light" | "dark"
+  onError(err) {
+    if (err) console.error(err.message);
+  },
+});
+await block.ready;
+await block.update(nextSource); // 成功显示新图返回 true；出错保留旧 SVG 并写 data-error
+block.setZoom(1.2);
+block.destroy();
 
-const block = mount(document.querySelector<HTMLElement>('#diagram')!, source, {
-  onError(error) {
-    if (error) console.error(error.message)
-  }
-})
-await block.ready
+// 2) 一次性输出 SVG（静态导出）
+const { svg, width, height } = await render(source, { theme: "dark" });
 ```
 
-在编辑事件中调用 `await block.update(nextSource)`，成功显示新图时返回 `true`。首次解析失败会显示原文，错误信息也可从容器的 `data-error` 读取。用 `block.setZoom(1.2)` 放大图表，移除图块时调用 `block.destroy()`。一次性导出可直接导入 `render`，用 `await render(source)` 取得 `svg`、`width` 和 `height`。
-
-打包器需保留 `new URL('./elk-worker.js', import.meta.url)` 对应的同源 Worker 资源。使用公式时安装 `katex` 并导入 `katex/dist/katex.min.css`。
-
-在 Vite 开发模式下，把下面的配置加入 `vite.config.ts` 的配置对象。排除引擎本身可以保留 Worker 的相对路径，单独预构建 elkjs 的 CommonJS 入口可以让浏览器正确导入它。
+- 含公式时安装 `katex` 并引入 `katex/dist/katex.min.css`。
+- 打包器需保留 `new URL("./elk-worker.js", import.meta.url)` 同源 Worker。**Vite** 开发模式加以下配置（完整示例见 [ycant/vite.config.js](https://github.com/yceachan/ycant/blob/main/vite.config.js)）：
 
 ```ts
 optimizeDeps: {
-  exclude: ['pele-elk-enhance'],
-  include: ['pele-elk-enhance > elkjs/lib/elk-api.js'],
+  exclude: ["pele-elk-enhance"],
+  include: ["pele-elk-enhance > elkjs/lib/elk-api.js"],
 }
 ```
 
-完整配置见 [ycant](https://github.com/yceachan/ycant/blob/main/vite.config.js)。
+### 本地开发与发版
 
-## Development
-
-使用 Node.js 22，在仓库根目录运行以下命令。
+Node.js 22：
 
 ```sh
 npm ci
 npx playwright install chromium
-npm test
-npm pack --dry-run
+npm test             # tsc + 拷贝 Worker + Playwright 真实浏览器测试
+npm pack --dry-run   # 检查发布产物
 ```
 
-[公共 API](https://github.com/yceachan/pele-elk-enhance/blob/main/src/index.ts) 管理图块生命周期。[布局实现](https://github.com/yceachan/pele-elk-enhance/blob/main/src/graph.ts) 按边的声明顺序识别回线，调整声明顺序可能改变主线选择。[SVG 绘制](https://github.com/yceachan/pele-elk-enhance/blob/main/src/flow.ts) 支持矩形、菱形、圆、双圆、圆柱和体育场形，其余形状暂用矩形绘制。
+干净 `main` 分支上运行 `just release`（或 `just release minor` / 指定版本号）原子推送提交与 tag，[Release 工作流](.github/workflows/release.yml) 验测后自动打包 `.tgz` 挂到 GitHub Release。
 
-维护者在干净的 `main` 分支执行 `just release`，默认递增补丁版本，也可用 `just release minor` 或指定版本。命令同步更新清单和锁文件，推送提交与版本标签。[Release 工作流](https://github.com/yceachan/pele-elk-enhance/blob/main/.github/workflows/release.yml) 通过浏览器测试后，用 `npm pack` 打包并将生成的 `.tgz` 附到对应的 GitHub Release。
+## Layout
+
+```text
+Mermaid 源码 ──┬── flowchart ──► Pele parse ──► Canvas/KaTeX 测宽 (text.ts)
+               │                   ──► 回线拆解 & ELK 建图 (graph.ts) ──► ELK Worker
+               │                   ──► 标题避让 (header.ts) ──► 轮廓贴合 SVG (flow.ts)
+               └── 其他图型  ──► Pele 懒加载渲染 ──► DOMPurify 清洗 (index.ts)
+```
+
+```text
+.
+├── src/
+│   ├── index.ts              # mount / render 公共 API、图型分发、DOMPurify 与暗色变量
+│   ├── graph.ts              # 按边声明顺序识别回线、共享回流通道优化、ELK 分层建图
+│   ├── flow.ts               # ELK Worker 调度、图形轮廓端点贴合与 SVG 绘制
+│   ├── text.ts               # Canvas 字体测量、CJK 标点避头尾、KaTeX 公式测量
+│   └── header.ts             # 子图标题与跨边碰撞检测，自适应重排（最多 3 轮）
+├── tests/browser.mjs         # Playwright Chromium 布局/回线/暗色/竞态测试
+├── docs/comparisons/         # 4 组与 Mermaid 默认布局的实测对比图
+├── build.mjs                 # 拷贝未修改的 elk-worker.min.js 与 ELK-LICENSE.md 到 dist/
+├── justfile                  # just release 原子发版入口
+└── NOTICE                    # 上游来源与第三方许可声明
+```
+
+> 边界：`graph.ts` 按边声明顺序判回线，调整顺序可能影响主线选择；`flow.ts` 原生绘制矩形、圆角、菱形、圆、双圆、圆柱、体育场形，其余暂回退矩形。
 
 ## License
 
-项目代码采用 [MIT](https://github.com/yceachan/pele-elk-enhance/blob/main/LICENSE)。随包分发的 elkjs Worker 采用 EPL-2.0，许可证位于 `dist/ELK-LICENSE.md`，来源见 [NOTICE](https://github.com/yceachan/pele-elk-enhance/blob/main/NOTICE)。
+[MIT](LICENSE) © 2026 [yceachan](https://github.com/yceachan).
+
+随包分发的 `dist/elk-worker.js` 采用 EPL-2.0（`dist/ELK-LICENSE.md`），上游与依赖来源见 [NOTICE](NOTICE)。
