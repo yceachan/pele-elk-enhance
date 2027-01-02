@@ -36,5 +36,8 @@
     "elkjs",
     "flowchart",
     "svg"
-  ]
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }
