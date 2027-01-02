@@ -136,6 +136,44 @@ try {
       // Keep the compact version below the old 733 x 790 at the same font size.
       memory.height < 650 && memory.width < 733,
     );
+    const paint = (selector) => getComputedStyle(b.querySelector(selector));
+    const loop = "[data-feedback=true]";
+    results.push(
+      paint(loop).stroke === "rgb(172, 86, 31)",
+      paint(".pele-feedback[data-label] text").fill === "rgb(36, 57, 70)",
+    );
+    b.style.setProperty("--pele-feedback", "#a45d47");
+    b.style.setProperty("--pele-feedback-dash", "none");
+    const accent = "rgb(164, 93, 71)";
+    results.push(
+      paint(".pele-flowchart [data-node=MMU].pele-feedback > g").stroke ===
+        accent,
+      paint(loop).stroke === accent,
+      paint(loop).strokeDasharray === "none",
+      paint("marker.pele-feedback").fill === accent,
+      paint(".pele-feedback[data-label] text").fill === accent,
+      paint("[data-label]:not(.pele-feedback) text").fill !== accent,
+    );
+    b.innerHTML = (
+      await render(
+        `graph LR
+A --> B
+B -.->|retry| A
+classDef custom stroke:#123456
+class B custom
+style B fill:#abcdef
+linkStyle 1 stroke:#007788,color:#224466,stroke-dasharray:2 3`,
+        { theme: "dark" },
+      )
+    ).svg;
+    results.push(
+      paint("[data-node=B] > g").stroke === "rgb(18, 52, 86)",
+      paint("[data-node=B] > g").fill === "rgb(171, 205, 239)",
+      paint(loop).stroke === "rgb(0, 119, 136)",
+      paint(loop).strokeDasharray === "2px, 3px",
+      paint("marker.pele-feedback").fill === "rgb(0, 119, 136)",
+      paint(".pele-feedback[data-label] text").fill === "rgb(34, 68, 102)",
+    );
     // Screen order differs from both declaration order and arrow direction.
     // The middle group also has distinct entry and exit nodes.
     for (const dir of ["RL", "LR", "BT"]) {
