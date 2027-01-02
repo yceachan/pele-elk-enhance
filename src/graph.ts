@@ -62,12 +62,14 @@ export function order(m: Model): { sorted: string[]; back: Set<Edge> } {
   return { sorted, back };
 }
 const sides: Record<string, string[]> = {
+  TD: ["SOUTH", "NORTH", "EAST"],
   TB: ["SOUTH", "NORTH", "EAST"],
   BT: ["NORTH", "SOUTH", "EAST"],
   LR: ["EAST", "WEST", "SOUTH"],
   RL: ["WEST", "EAST", "SOUTH"],
 };
 const direction: Record<string, string> = {
+  TD: "DOWN",
   TB: "DOWN",
   BT: "UP",
   LR: "RIGHT",
@@ -92,13 +94,11 @@ export function graph(
   sizes: Map<string, Size>,
   labels: Size[],
   top: number,
+  { sorted, back }: ReturnType<typeof order>,
 ): {
   root: ElkNode;
-  sorted: string[];
-  back: Set<Edge>;
   groups: Map<string, Model["subgraphs"][number]>;
 } {
-  const { sorted, back } = order(m);
   const dir = m.direction || "TB";
   const groups = new Map(m.subgraphs.map((g) => [g.id, g]));
   const parent = new Map<string, string>();
@@ -180,5 +180,18 @@ export function graph(
       ];
     root.edges!.push(edge);
   });
-  return { root, sorted, back, groups };
+  return { root, groups };
+}
+
+// Both levels of compound layout store edge geometry relative to its owner.
+export function translate(edge: ElkExtendedEdge, x: number, y: number) {
+  for (const s of edge.sections ?? [])
+    for (const p of [s.startPoint, ...(s.bendPoints ?? []), s.endPoint]) {
+      p.x += x;
+      p.y += y;
+    }
+  for (const l of edge.labels ?? []) {
+    l.x! += x;
+    l.y! += y;
+  }
 }

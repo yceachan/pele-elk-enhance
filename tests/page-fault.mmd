@@ -1,0 +1,23 @@
+flowchart TB
+    subgraph L1["1. Kernel 内核层 (规则制定与缺页裁决)"]
+        direction LR
+        PF["缺页异常处理 (Page Fault)"] -->|"查区间权限与后备来源"| VMA["mm_struct 与 VMA 区间"]
+    end
+
+    subgraph L2["2. 主内存 (DDR) 多级页表"]
+        PT["多级页表 PTE (Kernel 写入 / MMU 读取)"]
+    end
+
+    subgraph L3["3. CPU 核内硬件 (MMU 与 TLB)"]
+        direction LR
+        CTX["输入: 裸 VA + 页表基址 + 特权级"] --> MMU["MMU 查表翻译与 TLB 缓存"]
+    end
+
+    subgraph L4["4. 主内存 (DDR) 物理页框"]
+        RAM["物理内存页框 PA (代码 / 数据 / 页缓存)"]
+    end
+
+    PF -->|"分配离散页框并修补 PTE"| PT
+    PT -->|"提供逐页映射与实时权限"| MMU
+    MMU -->|"翻译与鉴权通过 -> 输出 PA"| RAM
+    MMU -.->|"缺页或权限冲突 -> 陷入 Kernel"| PF

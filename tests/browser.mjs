@@ -26,7 +26,8 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 310, height: 680 } });
   await page.goto("http://127.0.0.1:" + server.address().port);
-  const result = await page.evaluate(async () => {
+  const pageFault = readFileSync("tests/page-fault.mmd", "utf8");
+  const result = await page.evaluate(async (pageFault) => {
     const { mount, render } = await import("/index.js");
     const a = document.querySelector("#a"),
       b = document.querySelector("#b");
@@ -101,6 +102,78 @@ try {
         ),
       ),
     );
+    const memory = await render(pageFault);
+    b.innerHTML = memory.svg;
+    const box = (id) => b.querySelector('[data-node="' + id + '"]').getBBox();
+    const cx = (id) => box(id).x + box(id).width / 2;
+    const cy = (id) => box(id).y + box(id).height / 2;
+    const route = (from, to) => [
+      ...b.querySelector('[data-from="' + from + '"][data-to="' + to + '"]')
+        .points,
+    ];
+    const path = ["PF", "PT", "MMU", "RAM"];
+    const back = route("MMU", "PF");
+    const middle = b.querySelector("[data-group=L2]").getBBox();
+    const wire = back.find((p) => p.x > middle.x + middle.width);
+    results.push(
+      cy("PF") === cy("VMA") && cx("PF") < cx("VMA"),
+      cy("CTX") === cy("MMU") && cx("CTX") < cx("MMU"),
+      path.every((id) => cx(id) === cx("PF")),
+      path
+        .slice(1)
+        .every(
+          (id, i) => route(path[i], id).length === 2 && cy(id) > cy(path[i]),
+        ),
+      !!wire &&
+        back[0].y === box("MMU").y &&
+        back.at(-1).y === box("PF").y + box("PF").height,
+      b.querySelectorAll("[data-label]").length === 5,
+      [...b.querySelectorAll("[data-group] > text")]
+        .slice(1)
+        .every((t) => t.getBBox().x + t.getBBox().width < cx("PF")),
+      b.querySelector("[data-node=MMU]").textContent ===
+        "MMU 查表翻译与 TLB 缓存",
+      // Keep the compact version below the old 733 x 790 at the same font size.
+      memory.height < 650 && memory.width < 733,
+    );
+    // Screen order differs from both declaration order and arrow direction.
+    // The middle group also has distinct entry and exit nodes.
+    for (const dir of ["RL", "LR", "BT"]) {
+      const horizontal = dir !== "BT";
+      const source = `flowchart ${dir}
+subgraph last
+direction ${horizontal ? "TD" : "LR"}
+C --> Z
+end
+subgraph middle
+B --> D
+end
+subgraph first
+A
+end
+A -->|send| B
+D --> C
+C -.->|retry| A`;
+      b.innerHTML = (await render(source)).svg;
+      const axis = horizontal ? cy : cx,
+        along = horizontal ? cx : cy;
+      const ids = ["A", "B", "D", "C"];
+      const ret = route("C", "A");
+      const attr = horizontal ? "x" : "y";
+      results.push(
+        ids.every((id) => axis(id) === axis("A")),
+        ids
+          .slice(1)
+          .every((id, i) =>
+            dir === "LR"
+              ? along(id) > along(ids[i])
+              : along(id) < along(ids[i]),
+          ),
+        along("Z") === along("C") && axis("Z") > axis("C"),
+        Math.abs(ret[0][attr] - along("C")) <
+          Math.abs(ret[0][attr] - along("A")),
+      );
+    }
     const word = "W".repeat(36);
     const long = await render('graph TD\nA["' + word + '？"]');
     b.innerHTML = long.svg;
@@ -148,7 +221,7 @@ try {
     second.destroy();
     results.push(!(await pending), !a.firstChild);
     return results;
-  });
+  }, pageFault);
   assert.deepEqual(
     result,
     result.map(() => true),

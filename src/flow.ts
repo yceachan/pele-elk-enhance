@@ -1,7 +1,8 @@
 import { headers } from "./header.js";
 import type { FlowchartModel as Model } from "pele/lazy";
 import ELK, { type ElkNode, type ElkPoint } from "elkjs/lib/elk-api.js";
-import { graph } from "./graph.js";
+import { series, arrange } from "./series.js";
+import { graph, order, translate } from "./graph.js";
 import { measure, bounds, esc, font, type Label } from "./text.js";
 let elk: InstanceType<typeof ELK>;
 function style(items: string[]) {
@@ -133,11 +134,15 @@ export async function flow(m: Model, dark: boolean, uid: string) {
   const [bg, fill, border, fg, line, accent, green, orange] = colors;
   const text = new Map<string, Label>(),
     sizes = new Map<string, Box>();
+  const topology = order(m);
+  const { sorted, back } = topology;
+  const plan = series(m, back);
   for (const n of m.nodes.values()) {
     const l = await measure(
       n.text ?? n.id,
       16,
       n.type === "diamond" ? 220 : n.type === "circle" ? 155 : 320,
+      plan?.across.has(n.id),
     );
     text.set(n.id, l);
     sizes.set(n.id, { x: 0, y: 0, ...bounds(l, n.type), type: n.type });
@@ -149,20 +154,33 @@ export async function flow(m: Model, dark: boolean, uid: string) {
   }
   const title = m.title ? await measure(m.title, 16) : null;
   const labels = await Promise.all(
-    m.edges.map((e) => measure(e.text, 14, 210)),
+    m.edges.map((e, i) =>
+      measure(
+        e.text,
+        14,
+        210,
+        plan?.loop?.index === i ||
+          (plan?.across.has(e.start) && !plan.links.includes(i)),
+      ),
+    ),
   );
-  const { root, sorted, back, groups } = graph(
+  const top = title ? title.height + 20 : 12;
+  const { root, groups } = graph(
     m,
     sizes,
     labels.map((l) => ({ width: l.width + 8, height: l.height + 4 })),
-    title ? title.height + 20 : 12,
+    top,
+    topology,
   );
   elk ??= new ELK({
     workerUrl: new URL("./elk-worker.js", import.meta.url).href,
     algorithms: ["layered"],
   });
-  let layout = await elk.layout(root);
-  let header = headers(layout, root, sorted, text);
+  const layered = plan && (await arrange(elk, root, sorted, plan, text, top));
+  let layout = layered?.layout ?? (await elk.layout(root));
+  let header = layered
+    ? { centers: layered.centers, retry: false }
+    : headers(layout, root, sorted, text);
   for (let pass = 0; header.retry && pass < 3; pass++) {
     layout = await elk.layout(root);
     header = headers(layout, root, sorted, text);
@@ -230,15 +248,7 @@ export async function flow(m: Model, dark: boolean, uid: string) {
     const owner = (edge as typeof edge & { container: string }).container;
     if (owner !== "root") {
       const { x, y } = sizes.get(sorted[Number(owner.slice(1))])!;
-      for (const s of edge.sections ?? [])
-        for (const p of [s.startPoint, ...(s.bendPoints ?? []), s.endPoint]) {
-          p.x += x;
-          p.y += y;
-        }
-      for (const l of edge.labels ?? []) {
-        l.x! += x;
-        l.y! += y;
-      }
+      translate(edge, x, y);
     }
     const i = Number(edge.id.slice(1)),
       e = m.edges[i],

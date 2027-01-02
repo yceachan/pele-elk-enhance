@@ -5,6 +5,7 @@ export const esc = (s: string) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+const words = new Intl.Segmenter("zh", { granularity: "word" });
 export const font = "system-ui, sans-serif";
 export type Label = Size & {
   draw: (x: number, y: number, color: string) => string;
@@ -13,6 +14,7 @@ export async function measure(
   source: string,
   size: number,
   max = 320,
+  balance = false,
 ): Promise<Label> {
   const ctx = document.createElement("canvas").getContext("2d")!;
   ctx.font = size + "px " + font;
@@ -71,6 +73,42 @@ export async function measure(
       }, 0);
     const add = () =>
       chunks.push({ text: run, width: Math.ceil(widthOf(run)), height: h });
+    // Only balance labels that would otherwise occupy a single long line.
+    // Keep technical names whole and prefer a break before a parenthesis.
+    const width =
+      balance && lines.length === 1 && !line.includes("\u0001")
+        ? widthOf(line)
+        : 0;
+    if (width > size * 8 && width <= max) {
+      let best = width * 0.8,
+        split = 0;
+      for (const { index, segment } of words.segment(line)) {
+        if (
+          !index ||
+          /^[\s，。！？、；：,.!?;:）)\]】》」』”’+>]/u.test(segment) ||
+          /[（(]$/u.test(line.slice(0, index))
+        )
+          continue;
+        const cost =
+          Math.max(widthOf(line.slice(0, index)), widthOf(line.slice(index))) -
+          (/^[（(]/.test(segment)
+            ? size * 2
+            : /\s/.test(line[index - 1])
+              ? size
+              : 0);
+        if (cost < best) {
+          best = cost;
+          split = index;
+        }
+      }
+      if (split) {
+        run = line.slice(0, split);
+        add();
+        run = line.slice(split);
+        add();
+        continue;
+      }
+    }
     for (const part of line.match(/[a-zA-Z0-9_./-]+|./gu) ?? []) {
       // Include closing punctuation in the measured line, even at the soft wrap limit.
       if (

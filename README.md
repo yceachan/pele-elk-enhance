@@ -117,6 +117,7 @@ Mermaid 源码 ──┬── flowchart ──► Pele parse ──► Canvas/K
 ├── src/
 │   ├── index.ts              # mount / render 公共 API、图型分发、DOMPurify 与暗色变量
 │   ├── graph.ts              # 按边声明顺序识别回线、共享回流通道优化、ELK 分层建图
+│   ├── series.ts             # 串联子图的独立布局、跨组主轴对齐与回线布线
 │   ├── flow.ts               # ELK Worker 调度、图形轮廓端点贴合与 SVG 绘制
 │   ├── text.ts               # Canvas 字体测量、CJK 标点避头尾、KaTeX 公式测量
 │   └── header.ts             # 子图标题与跨边碰撞检测，自适应重排（最多 3 轮）
@@ -126,6 +127,10 @@ Mermaid 源码 ──┬── flowchart ──► Pele parse ──► Canvas/K
 ├── justfile                  # just release 原子发版入口
 └── NOTICE                    # 上游来源与第三方许可声明
 ```
+
+以[缺页处理图](tests/page-fault.mmd)为例，去掉回线后，四个顶层子图串成一条路径。引擎在一次 Worker 调用中按各组的 `direction` 独立排版，再把 `PF → PT → MMU → RAM` 对齐，让回线从页表组外侧绕回。横排节点和边标签可以按词换行，显式换行保持原样。
+
+分组路径允许一条沿主线端点返回的跨组回线。遇到嵌套、跨组分叉、进出口错位或组内元素挡住连线时，ELK 联合求解各组和跨组连线。
 
 > 边界：`graph.ts` 按边声明顺序判回线，调整顺序可能影响主线选择；`flow.ts` 原生绘制矩形、圆角、菱形、圆、双圆、圆柱、体育场形，其余暂回退矩形。
 
