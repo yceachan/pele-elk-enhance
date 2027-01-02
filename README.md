@@ -2,7 +2,7 @@
 
 浏览器端 Mermaid 渲染引擎：Pele 解析 + ELKjs Web Worker 正交布局 + 实时增量挂载，带完整 TypeScript 类型。
 
-[![v0.1.4](https://img.shields.io/badge/v0.1.4-123f43?style=flat-square)](https://github.com/yceachan/pele-elk-enhance/releases)
+[![npm](https://img.shields.io/npm/v/@yceachan/pele-elk-enhance?style=flat-square)](https://www.npmjs.com/package/@yceachan/pele-elk-enhance)
 ![ESM + Worker](https://img.shields.io/badge/ESM%20%C2%B7%20ELK%20Worker-2b5b63?style=flat-square)
 [![MIT / EPL-2.0 Worker](https://img.shields.io/badge/MIT%20%2F%20EPL--2.0%20Worker-6dd9a0?style=flat-square)](LICENSE)
 
@@ -51,18 +51,16 @@
 
 </details>
 
-## Getting Start
+## 快速开始
 
 ### 安装与接入
 
-从 [GitHub Releases](https://github.com/yceachan/pele-elk-enhance/releases) 直接安装带浏览器测试的 `.tgz`（以 `v0.1.4` 为例）：
-
 ```sh
-npm install https://github.com/yceachan/pele-elk-enhance/releases/download/v0.1.4/pele-elk-enhance-0.1.4.tgz
+npm install @yceachan/pele-elk-enhance
 ```
 
 ```ts
-import { mount, render } from "pele-elk-enhance";
+import { mount, render } from "@yceachan/pele-elk-enhance";
 
 // 1) 实时挂载（编辑器场景）
 const block = mount(document.querySelector<HTMLElement>("#diagram")!, source, {
@@ -81,12 +79,12 @@ const { svg, width, height } = await render(source, { theme: "dark" });
 ```
 
 - 含公式时安装 `katex` 并引入 `katex/dist/katex.min.css`。
-- 打包器需保留 `new URL("./elk-worker.js", import.meta.url)` 同源 Worker。**Vite** 开发模式加以下配置（完整示例见 [ycant/vite.config.js](https://github.com/yceachan/ycant/blob/main/vite.config.js)）：
+- 打包器需保留 `new URL("./elk-worker.js", import.meta.url)` 同源 Worker。**Vite** 开发模式加以下配置：
 
 ```ts
 optimizeDeps: {
-  exclude: ["pele-elk-enhance"],
-  include: ["pele-elk-enhance > elkjs/lib/elk-api.js"],
+  exclude: ["@yceachan/pele-elk-enhance"],
+  include: ["@yceachan/pele-elk-enhance > elkjs/lib/elk-api.js"],
 }
 ```
 
@@ -101,7 +99,9 @@ npm test             # tsc + 拷贝 Worker + Playwright 真实浏览器测试
 npm pack --dry-run   # 检查发布产物
 ```
 
-干净 `main` 分支上运行 `just release`（或 `just release minor` / 指定版本号）原子推送提交与 tag，[Release 工作流](.github/workflows/release.yml) 验测后自动打包 `.tgz` 挂到 GitHub Release。
+发布到 npm 时，在待发布版本上运行 `npm test`，确认打包内容后运行 `npm publish --access public`。
+
+发布到 GitHub Releases 时，在干净的 `main` 分支上运行 `just release`（或 `just release minor` / 指定版本号）原子推送提交与 tag，[Release 工作流](.github/workflows/release.yml) 验测后自动打包 `.tgz` 挂到 GitHub Release。
 
 ## Layout
 

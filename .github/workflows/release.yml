@@ -23,6 +23,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          package="pele-elk-enhance-${GITHUB_REF_NAME#v}.tgz"
+          package="yceachan-pele-elk-enhance-${GITHUB_REF_NAME#v}.tgz"
           test -f "$package"
           gh release create "$GITHUB_REF_NAME" "$package" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
